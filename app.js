@@ -115,7 +115,7 @@ function render() {
     "VN30F1M   ·   " +
     list.length +
     " phiên   ·   Giá đóng cửa " +
-    fmt(books.buy_hold.close) +
+    fmt(books.buy_hold.close ?? 0) +
     " điểm";
   $("label").textContent = historyMode
     ? "Biến động vị thế"
