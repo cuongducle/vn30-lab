@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>VN30 / Theo dõi chiến lược</title>
+  <link rel="stylesheet" href="./style.css" />
+  <body>
+    <header>
+      <nav>
+        <div class="brand">
+          <svg viewBox="0 0 36 36">
+            <rect width="36" height="36" rx="10" fill="#0b8877" />
+            <path
+              d="M6 23L14 14L20 20L30 9M23 9H30V16"
+              fill="none"
+              stroke="white"
+              stroke-width="3"
+              stroke-linejoin="round"
+            /></svg
+          >VN30 Lab
+        </div>
+        <div class="tabs">
+          <button class="on">Tổng quan</button><button>Nhật ký</button
+          ><button>Rủi ro</button><button>Đối chứng</button>
+        </div>
+        <span class="pill">● &nbsp; Giao dịch giả lập</span>
+      </nav>
+    </header>
+    <main>
+      <div class="row title">
+        <div>
+          <h1 id="title">Hiệu quả chiến lược</h1>
+          <p id="sub">Đang đọc sổ giao dịch…</p>
+        </div>
+        <div class="row">
+          <select id="date" aria-label="Phiên báo cáo"></select
+          ><button title="Cập nhật từ sổ giao dịch" aria-label="Cập nhật">
+            ↻
+          </button>
+        </div>
+      </div>
+      <p id="health"></p>
+      <p role="alert" id="msg"></p>
+      <div id="content" hidden>
+        <div id="overview">
+          <div class="grid">
+            <section>
+              <div class="row">
+                <h2>Lợi nhuận trong kỳ</h2>
+                <select id="period" aria-label="Khoảng hiển thị">
+                  <option value="0">Toàn kỳ</option>
+                  <option value="20">20 phiên</option>
+                  <option value="60">60 phiên</option>
+                </select>
+              </div>
+              <div id="chart"></div>
+              <div class="legend" id="legend"></div>
+            </section>
+            <aside id="signal"></aside>
+          </div>
+        </div>
+        <article>
+          <div class="row head">
+            <h2 id="label"></h2>
+            <small id="note"></small>
+          </div>
+          <div class="scroll"><table id="table"></table></div>
+        </article>
+      </div>
+      <footer>
+        Giao dịch giả lập · Vốn ban đầu 1 tỷ đồng mỗi chiến lược · Tối đa 5 hợp
+        đồng. Lãi/lỗ đã trừ chi phí mô phỏng.<br />Trang tự đọc lại sổ mỗi phút.
+        Giá và kết quả chỉ cập nhật khi bot ghi nhận phiên đã đóng.
+      </footer>
+    </main>
+    <dialog id="detail">
+      <div class="row">
+        <h2>Nhận định của AI</h2>
+        <button>Đóng</button>
+      </div>
+      <div id="reasons"></div>
+    </dialog>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
