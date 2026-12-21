@@ -50,11 +50,20 @@ $("legend").onclick = (e) => {
   else if (hidden.size < keys.length - 1) hidden.add(k);
   render();
 };
+$("strategy").append(...keys.map((k) => new Option(names[k], k)));
+$("scope").onchange = $("side").onchange = $("strategy").onchange = render;
+$("reset").onclick = () => {
+  $("scope").value = $("side").value = $("strategy").value = "";
+  render();
+};
+$("ticket").querySelector("button").onclick = () => $("ticket").close();
 function clear(message) {
   data = null;
   $("content").hidden = true;
   $("date").replaceChildren();
   $("detail").close();
+  $("ticket").close();
+  $("flow").replaceChildren();
   for (const id of ["signal", "chart", "table", "reasons", "sub", "health"])
     $(id).replaceChildren();
   $("msg").textContent = message;
@@ -105,82 +114,26 @@ function render() {
   if (now.slice(0, 16) >= latest.following + "T17:45")
     alerts.push("Chưa có dữ liệu phiên " + day(latest.following));
   if (s.warnings.length) alerts.push("Thiếu nhận định AI hoặc sổ đã dừng");
-  if (list.length < 20) alerts.push("Mẫu nhỏ, chưa đủ để đánh giá chiến lược");
+
   $("health").textContent = alerts.join(" · ");
   $("overview").hidden = !!historyMode;
   $("title").textContent = historyMode
     ? "Nhật ký giao dịch"
-    : "Hiệu quả chiến lược";
+    : "Giao dịch VN30F1M";
   $("sub").textContent =
-    "VN30F1M   ·   " +
+    "Giả lập · VN30F1M · " +
     list.length +
-    " phiên   ·   Giá đóng cửa " +
-    fmt(books.buy_hold.close ?? 0) +
-    " điểm";
-  $("label").textContent = historyMode
-    ? "Biến động vị thế"
-    : "Xếp hạng chiến lược";
-  $("note").textContent = historyMode
-    ? "Số âm là bán, số dương là mua"
-    : "Vị thế cuối phiên " +
-      day(s.day).slice(0, 5) +
-      " → Mục tiêu " +
-      day(s.following).slice(0, 5);
-  if (data.public) {
-    $("sub").textContent =
-      "VN30F1M · " + list.length + " phiên · Kết quả giả lập đến " + day(s.day);
-    $("note").textContent = historyMode
-      ? "Số âm là bán, số dương là mua"
-      : "Lũy kế sau chi phí";
-  }
-  const heads = historyMode
-    ? [
-        "Chiến lược",
-        "Phiên",
-        "Mã HĐ",
-        "Chuyển kỳ",
-        "Chi phí (đ)",
-        "HĐ khớp",
-        ...(data.public ? [] : ["Giá khớp"]),
-        "HĐ cuối phiên",
-        "Lãi/lỗ phiên (đ)",
-      ]
-    : [
-        "Chiến lược",
-        "Tài sản (đ)",
-        "Lãi/lỗ (đ)",
-        "Tỷ suất",
-        "HĐ cuối phiên",
-        data.public ? "Chi phí phiên (đ)" : "Mục tiêu",
-      ];
+    " phiên · Đến " +
+    day(s.day) +
+    (data.public ? "" : " · Đóng cửa " + fmt(books.buy_hold.close) + " điểm");
+  $("flow").hidden = !!historyMode;
+  $("filters").hidden = historyMode !== 1;
   if (historyMode >= 2) {
     analytics(list, cap);
+    mobileLabels();
     return;
   }
-  let rows = "";
-  for (let i = list.length - 1; i >= (historyMode ? 0 : list.length - 1); i--) {
-    const b = list[i].books;
-    for (const k of keys.slice().sort((a, c) => b[c].nav - b[a].nav)) {
-      let x = b[k],
-        p = x.nav - cap,
-        q = x.nav - (list[i - 1]?.books[k].nav ?? cap);
-      rows +=
-        "<tr><td>" +
-        dot(k) +
-        names[k] +
-        "</td>" +
-        (historyMode
-          ? `<td>${day(list[i].day)}</td><td>${x.contract}</td><td>${x.roll ? "Có" : "—"}</td><td>${fmt(x.fill_cost + x.roll_cost + x.other_cost)}</td><td>${signed(x.fill_contracts)}</td>${data.public ? "" : "<td>" + (x.fill_price ? fmt(x.fill_price) : "—") + "</td>"}<td>${signed(x.contracts)}</td><td class="${cls(q)}">${signed(q)}</td>`
-          : `<td>${fmt(x.nav)}</td><td class="${cls(p)}"><b>${signed(p)}</b></td><td class="${cls(p)}">${signed((p / cap) * 100)}%</td><td>${signed(x.contracts)}</td><td>${data.public ? fmt(x.fill_cost + x.roll_cost + x.other_cost) : x.missed ? "Bỏ lỡ" : x.status === "live" ? badge(x.target) : "Đã dừng"}</td>`) +
-        "</tr>";
-    }
-  }
-  $("table").innerHTML =
-    "<thead><tr>" +
-    heads.map((h) => "<th>" + h + "</th>").join("") +
-    "</tr></thead><tbody>" +
-    rows +
-    "</tbody>";
+  trading(list, cap);
   if (historyMode) return;
   if (data.public) {
     const ordered = keys.slice().sort((a, b) => books[b].nav - books[a].nav);
@@ -254,6 +207,173 @@ function render() {
     signed,
     $,
   });
+}
+function month(code) {
+  return code.slice(4) + "/" + code.slice(0, 4);
+}
+function position(n) {
+  return n ? (n > 0 ? "Long " : "Short ") + Math.abs(n) + " HĐ" : "Đứng ngoài";
+}
+function action(x) {
+  const n = x.fill_contracts,
+    after = x.contracts,
+    before = after - n;
+  if (!n)
+    return x.roll ? "Chuyển kỳ" : after ? "Giữ nguyên" : "Không giao dịch";
+  const side = n > 0 ? "Long" : "Short",
+    old = n > 0 ? "Short" : "Long";
+  if (!before) return "Mở " + side;
+  if (!after) return "Đóng " + old;
+  if (before * after < 0)
+    return (
+      "Đóng " +
+      old +
+      " " +
+      Math.abs(before) +
+      " → mở " +
+      side +
+      " " +
+      Math.abs(after)
+    );
+  return Math.abs(after) > Math.abs(before) ? "Tăng " + side : "Giảm " + old;
+}
+function mobileLabels() {
+  const labels = Array.from(
+    $("table").querySelectorAll("th"),
+    (c) => c.textContent,
+  );
+  for (const row of $("table").querySelectorAll("tbody tr")) {
+    Array.from(row.cells).forEach(
+      (cell, i) => (cell.dataset.label = labels[i] || ""),
+    );
+  }
+}
+function trading(list, cap) {
+  const journal = historyMode === 1,
+    latest = list.at(-1);
+  const totals = [0, 0, 0];
+  const items = [];
+  for (let i = list.length - 1; i >= (journal ? 0 : list.length - 1); i--) {
+    const session = list[i];
+    if (journal && $("scope").value && session !== latest) continue;
+    for (const k of keys) {
+      const x = session.books[k],
+        n = x.fill_contracts;
+      const type = n > 0 ? "buy" : n < 0 ? "sell" : x.roll ? "roll" : "idle";
+      if (
+        journal &&
+        (($("strategy").value && $("strategy").value !== k) ||
+          ($("side").value &&
+            ($("side").value === "roll" ? !x.roll : $("side").value !== type)))
+      )
+        continue;
+      const prev = list[i - 1]?.books[k]?.nav ?? cap;
+      items.push({
+        k,
+        x,
+        type,
+        n,
+        date: session.day,
+        net: x.nav - prev,
+        fee: x.fill_cost + x.roll_cost + x.other_cost,
+      });
+      if (n) totals[n > 0 ? 0 : 1] += Math.abs(n);
+      else if (!x.roll) totals[2]++;
+    }
+  }
+  items.sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      Math.abs(b.n) - Math.abs(a.n) ||
+      b.net - a.net,
+  );
+  if (!journal) {
+    $("flow").innerHTML = ["Mua", "Bán", "Không khớp lệnh"]
+      .map((label, i) => {
+        const found = items.filter((r) =>
+          i === 0 ? r.n > 0 : i === 1 ? r.n < 0 : r.type === "idle",
+        );
+        return `<button data-side="${["buy", "sell", "idle"][i]}" class="metric m${i}"><span><i>${["↗", "↘", "—"][i]}</i>${label}</span><strong>${totals[i]} <small>${i === 2 ? "chiến lược" : "HĐ"}</small></strong><em>${found.map((r) => names[r.k]).join(" · ") || "Không có"}</em></button>`;
+      })
+      .join("");
+    $("flow").onclick = (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      $("scope").value = "day";
+      $("side").value = btn.dataset.side;
+      $("strategy").value = "";
+      tabs[1].click();
+    };
+  }
+  $("label").textContent = journal
+    ? "Hoạt động đến " + day(latest.day)
+    : "Lệnh và vị thế · " + day(latest.day).slice(0, 5);
+  $("note").textContent = journal
+    ? items.length + " dòng · Mới nhất trước"
+    : "Chọn chiến lược để xem chi tiết";
+  const headers = [
+    "Chiến lược",
+    ...(journal ? ["Phiên"] : []),
+    "Lệnh khớp",
+    "Vị thế cuối phiên",
+    "Lãi/lỗ phiên (₫)",
+    ...(journal ? ["Chi phí (₫)"] : ["Lũy kế (₫)", "Tỷ suất"]),
+    ...(!data.public && !journal
+      ? ["Mục tiêu " + day(latest.following).slice(0, 5)]
+      : []),
+  ];
+  $("table").innerHTML =
+    "<thead><tr>" +
+    headers.map((h) => "<th>" + h + "</th>").join("") +
+    "</tr></thead><tbody>" +
+    items
+      .map(({ k, x, n, date, fee, net }, idx) => {
+        const total = x.nav - cap;
+        const order = n
+          ? (n > 0 ? "Mua " : "Bán ") + Math.abs(n) + " HĐ"
+          : action(x);
+        return `<tr data-index="${idx}"><td><button class="inspect">${dot(k)}${names[k]} <span>›</span></button></td>${journal ? "<td>" + day(date) + "</td>" : ""}<td><span class="badge ${cls(n)}">${order}</span>${n ? "<small>" + action(x) + "</small>" : ""}${x.roll && n ? "<small>Chuyển kỳ</small>" : ""}</td><td>${position(x.contracts)}${x.contracts ? "<small>Kỳ hạn " + month(x.contract) + "</small>" : ""}</td><td class="${cls(net)}"><b>${signed(net)}</b></td>${journal ? "<td>" + fmt(fee) + "</td>" : '<td class="' + cls(total) + '">' + signed(total) + '</td><td class="' + cls(total) + '">' + signed((100 * total) / cap) + "%</td>"}${!data.public && !journal ? "<td>" + (x.missed ? "Bỏ lỡ" : x.status === "live" ? badge(x.target) : "Đã dừng") + "</td>" : ""}</tr>`;
+      })
+      .join("") +
+    "</tbody>";
+  if (!items.length)
+    $("table").innerHTML =
+      "<tbody><tr><td>Không có giao dịch phù hợp.</td></tr></tbody>";
+  mobileLabels();
+  $("table").onclick = (e) => {
+    const row = e.target.closest("tr[data-index]");
+    if (!row || historyMode >= 2) return;
+    const { k, x, n, date, fee, net } = items[row.dataset.index];
+    const details = [
+      ["Phiên", day(date)],
+      ["Sản phẩm", "VN30F1M"],
+      ["Kỳ hạn cuối phiên", month(x.contract)],
+      ["Đầu phiên", position(x.contracts - n)],
+      ["Lệnh khớp", n ? (n > 0 ? "Mua " : "Bán ") + Math.abs(n) + " HĐ" : "—"],
+      ["Thao tác", action(x)],
+      ["Chuyển kỳ", x.roll ? "Có" : "Không"],
+      ["Cuối phiên", position(x.contracts)],
+      ...(!data.public && n ? [["Giá khớp", fmt(x.fill_price)]] : []),
+      [
+        "Phí khớp / chuyển kỳ / khác",
+        [x.fill_cost, x.roll_cost, x.other_cost].map(fmt).join(" / "),
+      ],
+      ["Tổng chi phí", fmt(fee) + " ₫"],
+      ["Lãi/lỗ phiên sau phí", signed(net) + " ₫"],
+      ["Tài sản cuối phiên", fmt(x.nav) + " ₫"],
+    ];
+    $("summary").innerHTML =
+      "<h3>" +
+      names[k] +
+      "</h3>" +
+      details
+        .map(
+          ([key, v]) =>
+            '<div class="row"><small>' + key + "</small><b>" + v + "</b></div>",
+        )
+        .join("");
+    $("ticket").showModal();
+  };
 }
 function analytics(list, cap) {
   const pair = historyMode === 3;

@@ -32,7 +32,7 @@
     <main>
       <div class="row title">
         <div>
-          <h1 id="title">Hiệu quả chiến lược</h1>
+          <h1 id="title">Giao dịch VN30F1M</h1>
           <p id="sub">Đang đọc sổ giao dịch…</p>
         </div>
         <div class="row">
@@ -45,6 +45,30 @@
       <p id="health"></p>
       <p role="alert" id="msg"></p>
       <div id="content" hidden>
+        <div id="flow"></div>
+        <article>
+          <div class="row head">
+            <h2 id="label"></h2>
+            <small id="note"></small>
+          </div>
+          <div id="filters" hidden>
+            <select id="scope" aria-label="Thời gian">
+              <option value="">Toàn bộ lịch sử</option>
+              <option value="day">Phiên đã chọn</option></select
+            ><select id="strategy" aria-label="Chiến lược">
+              <option value="">Mọi chiến lược</option>
+            </select>
+            <select id="side" aria-label="Loại lệnh">
+              <option value="">Tất cả hoạt động</option>
+              <option value="buy">Mua</option>
+              <option value="sell">Bán</option>
+              <option value="roll">Chuyển kỳ</option>
+              <option value="idle">Không khớp lệnh</option>
+            </select>
+            <button id="reset">Đặt lại</button>
+          </div>
+          <div class="scroll"><table id="table"></table></div>
+        </article>
         <div id="overview">
           <div class="grid">
             <section>
@@ -62,18 +86,13 @@
             <aside id="signal"></aside>
           </div>
         </div>
-        <article>
-          <div class="row head">
-            <h2 id="label"></h2>
-            <small id="note"></small>
-          </div>
-          <div class="scroll"><table id="table"></table></div>
-        </article>
       </div>
       <footer>
-        Giao dịch giả lập · Vốn ban đầu 1 tỷ đồng mỗi chiến lược · Tối đa 5 hợp
-        đồng. Lãi/lỗ đã trừ chi phí mô phỏng.<br />Trang tự đọc lại sổ mỗi phút.
-        Giá và kết quả chỉ cập nhật khi bot ghi nhận phiên đã đóng.
+        Khi có ít phiên, chưa thể đánh giá độ tin cậy của chiến lược.<br />Giao
+        dịch giả lập · Vốn ban đầu 1 tỷ đồng mỗi chiến lược · Tối đa 5 hợp đồng.
+        Lãi/lỗ đã trừ chi phí mô phỏng.<br />Trang tự đọc lại sổ mỗi phút. HĐ =
+        hợp đồng. Mua có thể đóng vị thế bán và bán có thể đóng vị thế mua. Mỗi
+        chiến lược có một tài khoản độc lập.
       </footer>
     </main>
     <dialog id="detail">
@@ -82,6 +101,13 @@
         <button>Đóng</button>
       </div>
       <div id="reasons"></div>
+    </dialog>
+    <dialog id="ticket">
+      <div class="row">
+        <h2>Chi tiết giao dịch</h2>
+        <button>Đóng</button>
+      </div>
+      <div id="summary"></div>
     </dialog>
     <script type="module" src="./app.js"></script>
   </body>
